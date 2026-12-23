@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SKYDIVE X</title>
+<meta name="claude:search" content="Voice assistant prototype with a glowing red liquid-glass orb on a black screen. Tap the microphone, speak, read the recognized text and hear a spoken reply where the browser supports it. Settings preview each orb animation.">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;--red:#ff1f3d;--ink:#f5eded;--mute:#998b8d;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#000;color:var(--ink);font-family:Outfit,system-ui,sans-serif;font-weight:300}
+body{overflow:hidden}
+main{height:100%;max-width:480px;margin:auto;display:flex;flex-direction:column;align-items:center;padding:14px 22px 26px}
+header{width:100%;display:flex;justify-content:space-between;align-items:center}
+h1{font-size:14px;font-weight:300;letter-spacing:.5em}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:1px solid var(--red);outline-offset:3px}
+.icon{width:44px;height:44px;display:grid;place-items:center;opacity:.65}
+.stage{flex:1;min-height:0;width:100%;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+.status{text-align:center;min-height:108px}
+#badge{display:inline-block;font-size:12px;padding:3px 11px;border-radius:20px;border:1px solid rgba(255,255,255,.18);color:var(--mute);margin-bottom:6px}
+#badge.live{color:#fff;border-color:var(--red);background:rgba(255,31,61,.3)}
+#title{font-size:27px;font-weight:200;letter-spacing:.02em;transition:opacity .25s}
+#sub{font-size:14px;color:var(--mute);margin-top:6px;line-height:1.4}
+.glass{background:linear-gradient(145deg,rgba(255,255,255,.13),rgba(255,255,255,.02) 45%,rgba(255,31,61,.1));border:1px solid rgba(255,255,255,.13);box-shadow:inset 0 1px 1px rgba(255,255,255,.3),inset 0 -10px 22px rgba(255,31,61,.13),0 10px 34px rgba(255,31,61,.17);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%)}
+#mic{width:78px;height:78px;border-radius:50%;display:grid;place-items:center;margin-top:12px;flex:none;transition:transform .2s,box-shadow .4s}
+#mic:active{transform:scale(.92)}
+#mic.on{box-shadow:inset 0 1px 1px rgba(255,255,255,.35),inset 0 0 26px rgba(255,31,61,.55),0 0 40px rgba(255,31,61,.45)}
+svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
+#sheet,#wsheet{position:fixed;left:0;right:0;bottom:0;max-width:480px;margin:auto;border-radius:32px 32px 0 0;padding:22px 22px calc(26px + env(safe-area-inset-bottom,0px));background-color:rgba(12,3,5,.82);transform:translateY(110%);visibility:hidden;transition:transform .45s cubic-bezier(.2,.9,.2,1),visibility .45s;max-height:85%;overflow:auto}
+#sheet.open,#wsheet.open{transform:none;visibility:visible}
+h2{font-size:19px;font-weight:300}
+.row{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:52px;font-size:15px}
+.states{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}
+.states button{padding:10px 16px;border-radius:30px;border:1px solid rgba(255,255,255,.14);font-size:14px;transition:background .25s}
+.states button[aria-pressed=true]{background:rgba(255,31,61,.28);border-color:var(--red)}
+input{accent-color:var(--red)}
+input[type=checkbox]{width:22px;height:22px}
+@media (max-height:620px){main{padding-bottom:12px}#title{font-size:22px}#mic{width:66px;height:66px;margin-top:6px}}
+#words{max-height:72px;overflow:auto;font-size:14px;line-height:1.4;margin-top:6px;overflow-wrap:anywhere}
+#you{color:var(--mute)}
+#sources a{display:block;color:#ff8494;font-size:12px}
+@media (max-height:620px){#words{max-height:40px}}
+#temp{font-size:64px;font-weight:200;line-height:1.1;margin-top:6px}
+#wsheet .row{border-top:1px solid rgba(255,255,255,.1)}
+#wmsg{font-size:14px;color:var(--mute);line-height:1.5;margin:8px 0}
+#refresh{width:100%;margin-top:14px;padding:13px;border-radius:30px;font-size:15px}
+#refresh:disabled{opacity:.5}
+</style>
+</head>
+<body>
+<main>
+ <header>
+  <h1>SKYDIVE X</h1>
+  <div style="display:flex;gap:4px"><button class="icon" id="wbtn" aria-label="Weather"><svg width="23" height="23" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-7.96 5.5 5.5 0 0 0-10.7-.9A4.5 4.5 0 0 0 7 18z"/></svg></button>
+  <button class="icon" id="gear" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M3 8h11M20 8h1M3 16h2M11 16h10"/><circle cx="17" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/></svg></button></div>
+ </header>
+ <div class="stage"><canvas id="orb" role="img" aria-label="Assistant orb"></canvas></div>
+ <div class="status" aria-live="polite"><span id="badge"></span><p id="title"></p><p id="sub"></p><div id="words"><p id="you"></p><p id="reply"></p><p id="sources"></p></div></div>
+ <button class="glass" id="mic" aria-label="Start listening"><svg width="28" height="28" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
+</main>
+<section class="glass" id="sheet" aria-label="Settings">
+ <div class="row"><h2>Settings</h2><button class="icon" id="close" aria-label="Close settings"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+ <p style="font-size:14px;color:var(--mute)">Preview an orb state</p>
+ <div class="states" id="states"></div>
+ <label class="row">Glow intensity<input type="range" id="glow" min="40" max="140" value="100"></label>
+ <label class="row">Use real microphone<input type="checkbox" id="real" checked></label>
+ <p style="font-size:12px;color:var(--mute);line-height:1.5">Your browser’s speech service may send audio online. Recognized text goes to Claude for replies and web searches, using your Claude usage.</p>
+</section>
+<section class="glass" id="wsheet" aria-label="Weather" aria-busy="false">
+ <div class="row" style="border:0"><h2>Weather</h2><button class="icon" id="wclose" aria-label="Close weather"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+ <p style="font-size:12px;color:var(--mute)">Test location near Vengara (11.072056, 75.944984)</p>
+ <p id="wmsg" role="status"></p>
+ <div id="wdata" hidden>
+  <p id="temp"></p><p id="desc" style="font-size:18px;margin-bottom:10px"></p>
+  <div class="row">Feels like<span id="feels"></span></div>
+  <div class="row">Humidity<span id="hum"></span></div>
+  <div class="row">Wind speed<span id="wind"></span></div>
+ </div>
+ <button class="glass" id="refresh">Refresh</button>
+ <p style="font-size:12px;margin-top:12px;color:var(--mute)"><a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:#ff8494">Weather data by Open-Meteo.com</a></p>
+</section>
+<script>
+const $=id=>document.getElementById(id);
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition,TTS=window.speechSynthesis;
+const android=/Android/i.test(navigator.userAgent);
+const aiReady=window.claude&&window.claude.use?window.claude.use('sample').catch(()=>null):Promise.resolve(null);
+const COPY={idle:['Ready when you are','Tap the microphone and speak'],listening:['Listening','Tap again when you’re done'],thinking:['Thinking','Waiting for a reply. Tap to cancel'],speaking:['Speaking','Tap to interrupt and talk'],searching:['Searching','Checking live sources. Tap to cancel'],error:['Something went wrong','Tap the microphone to try again']};
+let state='idle',run=0,timer,rec,abort,utter,stream,actx,analyser,data,level=0,kick=0,glow=1,preview=false;
+const history=[];
+
+function stopMic(){if(stream)stream.getTracks().forEach(t=>t.stop());if(actx)actx.close();stream=actx=analyser=null}
+function stopAll(){
+  clearTimeout(timer);run++;stopMic();
+  if(rec){rec.abort();rec=null}
+  if(abort){abort.abort();abort=null}
+  if(TTS)TTS.cancel();
+}
+function badge(text,live){$('badge').textContent=text;$('badge').classList.toggle('live',!!live)}
+function show(s,sub,title){
+  state=s;$('title').textContent=title||COPY[s][0];$('sub').textContent=sub||COPY[s][1];
+  $('mic').classList.toggle('on',s==='listening');
+  $('mic').setAttribute('aria-label',{listening:'Stop listening',speaking:'Interrupt and talk',thinking:'Cancel',searching:'Cancel'}[s]||'Start listening');
+  document.querySelectorAll('#states button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===s));
+}
+function words(you,reply,sources){$('you').textContent=you?'You: '+you:'';$('reply').textContent=reply||'';
+  $('sources').replaceChildren(...(sources||[]).filter(x=>/^https?:\/\//.test(x.url)).map(x=>{const a=document.createElement('a');a.href=x.url;a.target='_blank';a.rel='noopener';a.textContent=x.title||x.url;return a}));$('words').scrollTop=0}
+function fail(title,sub){stopAll();preview=false;badge('Error');show('error',sub,title);if(navigator.vibrate)try{navigator.vibrate([40,60,40])}catch(e){}}
+const ERRORS={
+  'not-allowed':['Microphone blocked','Permission was denied or this view can’t use the mic. Allow it in Chrome’s site settings, or open this page in Chrome'],
+  'service-not-allowed':['Speech service blocked','This browser won’t allow speech recognition here'],
+  'audio-capture':['No microphone found','Check that a mic is connected and not in use'],
+  'network':['Speech service unreachable','Recognition needs an internet connection'],
+  'language-not-supported':['Language not supported','Your browser can’t recognize this language'],
+  'no-speech':['I didn’t hear anything','Tap the microphone and try again']};
+
+function listen(){
+  stopAll();preview=false;words();
+  if(!$('real').checked){badge('Mic off');return show('idle','Turn on “Use real microphone” in Settings to talk','Microphone is off')}
+  if(!SR)return fail('Voice input unsupported','This browser has no speech recognition. Try Chrome on Android or desktop');
+  const id=run;let heard='';
+  const r=rec=new SR();r.lang=navigator.language||'en-US';r.interimResults=true;r.continuous=false;
+  badge('Starting mic');show('listening','Allow microphone access if asked');
+  r.onstart=async()=>{
+    if(id!==run)return;badge('Live mic',true);$('sub').textContent=COPY.listening[1];
+    if(android||!navigator.mediaDevices)return; // a second mic stream can break recognition on Android
+    try{
+      const m=await navigator.mediaDevices.getUserMedia({audio:true});
+      if(id!==run||state!=='listening'){m.getTracks().forEach(t=>t.stop());return}
+      stream=m;actx=new AudioContext();actx.resume();analyser=actx.createAnalyser();analyser.fftSize=256;
+      actx.createMediaStreamSource(m).connect(analyser);data=new Uint8Array(analyser.fftSize);
+    }catch(e){}
+  };
+  r.onspeechstart=()=>kick=.7;
+  r.onresult=e=>{if(id!==run)return;heard=Array.from(e.results,x=>x[0].transcript).join(' ').trim();kick=.9;words(heard)};
+  r.onerror=e=>{if(id!==run||e.error==='aborted')return;fail(...(ERRORS[e.error]||['Voice input failed','Error: '+e.error]))};
+  r.onend=()=>{if(id!==run)return;rec=null;stopMic();heard?answer(heard):fail(...ERRORS['no-speech'])};
+  try{r.start()}catch(e){fail('Voice input failed','Speech recognition couldn’t start. Try again')}
+}
+
+const stop=msg=>{throw{msg}};
+const sky=n=>n===0?'clear':n<3?'partly cloudy':n===3?'overcast':n<=48?'fog':n<=57?'drizzle':n<=67?'rain':n<=77?'snow':n<=82?'rain showers':n<=86?'snow showers':'thunderstorms';
+
+async function openMeteo(place,signal){
+  const get=async u=>{const r=await fetch(u,{signal});if(!r.ok)throw 0;return r.json()};
+  const words=place.split(place.includes(',')?',':/\s+/).map(x=>x.trim()).filter(Boolean);
+  for(let k=place.includes(',')?1:words.length;k>0;k--){
+    const g=await get('https://geocoding-api.open-meteo.com/v1/search?count=10&language=en&name='+encodeURIComponent(words.slice(0,k).join(' ')));
+    const hit=(g.results||[]).find(x=>{const where=[x.admin1,x.admin2,x.country,x.country_code].join(' ').toLowerCase();return words.slice(k).every(w=>where.includes(w.toLowerCase()))});
+    if(!hit)continue;
+    const d=await get(`https://api.open-meteo.com/v1/forecast?latitude=${hit.latitude}&longitude=${hit.longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=4`);
+    const c=d.current,f=d.daily;
+    return{place:[hit.name,hit.admin1,hit.country].filter(Boolean).join(', '),time:c.time,temperatureC:c.temperature_2m,conditions:sky(c.weather_code),humidityPercent:c.relative_humidity_2m,windKmh:c.wind_speed_10m,
+      forecast:f.time.map((date,n)=>({date,conditions:sky(f.weather_code[n]),maxC:f.temperature_2m_max[n],minC:f.temperature_2m_min[n],rainChancePercent:f.precipitation_probability_max[n]}))};
+  }
+  return null;
+}
+async function search(query,ai,signal){
+  if(!ai||!(await ai.limits()).webSearch)stop('Live web search isn’t available in this view, so I won’t guess');
+  const r=await ai(`Today is ${new Date().toDateString()}. Search the web and answer this in at most three short spoken sentences: ${query}\nUse only what the results say, mention how recent it is, and say plainly if they don’t answer it. No URLs or markdown.`,{webSearch:true,signal,cache:false});
+  if(!r.sources||!r.sources.length)stop('The search returned no sources, so I can’t confirm an answer');
+  return{text:r.text,sources:r.sources.slice(0,4),label:'Web search'};
+}
+async function weather(place,said,ai,signal){
+  let d,reached=true;
+  try{d=await openMeteo(place,signal)}catch(e){if(signal.aborted)throw e;reached=false}
+  if(!d){
+    if(ai)return search(`current weather and 3 day forecast for ${place}: temperature, conditions, humidity, wind speed. The user asked: ${said}`,ai,signal);
+    stop(reached?'Open-Meteo couldn’t find that place':'Open-Meteo couldn’t be reached from this page');
+  }
+  const t=d.forecast[1];
+  let text=`In ${d.place} it’s ${d.temperatureC} degrees Celsius with ${d.conditions}. Humidity is ${d.humidityPercent} percent and wind is ${d.windKmh} kilometres per hour. Tomorrow: ${t.conditions}, ${t.minC} to ${t.maxC} degrees.`;
+  if(ai)text=(await ai(`Answer “${said}” in at most three short spoken sentences using only this data: ${JSON.stringify(d)}`,{signal,cache:false})).text;
+  return{text,sources:[{url:'https://open-meteo.com/',title:'Weather data by Open-Meteo.com'}],label:'Open-Meteo'};
+}
+
+async function answer(said){
+  const id=++run;badge('Working');show('thinking');words(said);
+  const ai=await aiReady;if(id!==run)return;
+  abort=new AbortController();const signal=abort.signal;
+  const searching=()=>{badge('Retrieving',true);show('searching')};
+  try{
+    let route='',out;
+    if(ai){
+      const rules=`You are SKYDIVE X, a voice assistant. Today is ${new Date().toDateString()}. You cannot control the phone or set alarms; say so if asked. For the latest message: if it asks about current or forecast weather and the place is known from it or earlier turns, reply only “WEATHER: Town, State, Country”. If it asks for news or any information that is current, changeable or needs checking, reply only “SEARCH: ” followed by a standalone query. Otherwise answer in one to three short spoken sentences, no markdown, in the user’s language.`;
+      const turns=[...history.slice(-6),{role:'user',content:said}];
+      turns[0]={role:'user',content:rules+'\n\n'+turns[0].content};
+      route=(await ai(turns,{signal,cache:false})).text.trim();
+    }else{
+      const m=/weather|forecast|temperature/i.test(said)&&said.replace(/\b(right now|now|today|tomorrow|tonight|this week)\b|[?.!]/gi,'').trim().match(/\b(?:in|at|for)\s+(.+)$/i);
+      if(m)route='WEATHER: '+m[1];
+    }
+    if(id!==run)return;
+    const cmd=route.match(/^(WEATHER|SEARCH):\s*(.+)/);
+    if(cmd){searching();out=await(cmd[1]==='WEATHER'?weather(cmd[2],said,ai,signal):search(cmd[2],ai,signal))}
+    else if(ai)out={text:route,label:'AI voice'};
+    else out={text:'No AI is available here. You said: '+said,label:'Read back'};
+    if(id!==run)return;
+    if(ai)history.push({role:'user',content:said},{role:'assistant',content:out.text});
+    words(said,out.text,out.sources);
+    say(out.text.replace(/\[([^\]]*)\]\([^)]*\)|https?:\/\/\S+|[*#_`]/g,'$1'),id,out.label);
+  }catch(e){
+    if(id!==run)return;
+    fail('No answer retrieved',e.msg||(e.code==='not_granted'?'AI access wasn’t allowed for this page':e.code==='rate_limited'?'Usage limit reached. Try again later':'The service couldn’t answer. Try again'));
+  }
+}
+
+function say(text,id,note){
+  const silent=()=>{if(id!==run)return;stopAll();badge('No audio');show('error','Your browser couldn’t play speech. The text is shown below','Can’t speak')};
+  if(!TTS||!window.SpeechSynthesisUtterance)return silent();
+  const parts=text.match(/[^.!?।]+[.!?।]*/g)||[text];let i=0;
+  const next=()=>{
+    const u=utter=new SpeechSynthesisUtterance(parts[i]);u.lang=navigator.language||'en-US';
+    u.onstart=()=>{if(id!==run)return;clearTimeout(timer);badge(note,true);show('speaking')};
+    u.onboundary=()=>kick=.8;
+    u.onend=()=>{if(id!==run)return;if(++i<parts.length)next();else{badge('Ready');show('idle')}};
+    u.onerror=silent;
+    timer=setTimeout(silent,5000);TTS.speak(u);
+  };
+  next();
+}
+
+$('mic').onclick=()=>{
+  if(!preview&&state==='listening'&&rec)return rec.stop();
+  if(!preview&&(state==='thinking'||state==='searching')){stopAll();badge('Cancelled');return show('idle')}
+  listen();
+};
+function demo(s){
+  stopAll();preview=true;words();badge('Preview');
+  show(s,'Animation preview only. Mic and voice are off',s==='error'?'Error preview':'');
+  if(s!=='idle'&&s!=='error')timer=setTimeout(()=>{preview=false;badge('Ready');show('idle')},5000);
+}
+for(const s in COPY){const b=document.createElement('button');b.textContent=s[0].toUpperCase()+s.slice(1);b.dataset.s=s;b.onclick=()=>{open(false);demo(s)};$('states').appendChild(b)}
+const open=v=>{$('sheet').classList.toggle('open',v);(v?$('close'):$('gear')).focus({preventScroll:true})};
+$('gear').onclick=()=>open(true);$('close').onclick=()=>open(false);
+addEventListener('keydown',e=>{if(e.key==='Escape')open(false)});
+$('glow').oninput=e=>glow=e.target.value/100;
+$('real').onchange=e=>{if(!e.target.checked){stopAll();badge('Mic off');show('idle')}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){stopAll();badge('Ready');show('idle')}});
+$('orb').onclick=()=>open(false);
+
+const cv=$('orb'),c=cv.getContext('2d');let W,H;
+new ResizeObserver(()=>{const d=Math.min(devicePixelRatio||1,2);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;c.setTransform(d,0,0,d,0,0)}).observe(cv);
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mix={idle:1,listening:0,thinking:0,speaking:0,searching:0,error:0};
+let last=0,T=0,spin=0,freq;
+const TAU=Math.PI*2;
+function blob(r,amp,t,seed,voice=0){
+  c.beginPath();
+  for(let i=0;i<=120;i++){
+    const a=i/120*TAU;
+    const n=Math.sin(3*a+t*1.3+seed)*.5+Math.sin(5*a-t*1.8+seed*2)*.3+Math.sin(2*a+t*.8+seed*3)*.4;
+    const f=voice&&freq?freq[2+Math.floor(Math.abs(Math.sin(a))*30)]/255:0;
+    const q=r*(1+n*amp+f*voice);
+    i?c.lineTo(Math.cos(a)*q,Math.sin(a)*q):c.moveTo(q,0);
+  }
+  c.closePath();
+}
+function glowAt(x,y,r,stops){
+  const g=c.createRadialGradient(x,y,0,x,y,r);
+  stops.forEach(v=>g.addColorStop(...v));
+  c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,TAU);c.fill();
+}
+const red=(a,g=25,b=55)=>`rgba(255,${g},${b},${Math.max(0,Math.min(1,a))})`;
+function ring(r,style,width){c.strokeStyle=style;c.lineWidth=width;c.beginPath();c.arc(0,0,r,0,TAU);c.stroke()}
+
+function frame(now){
+  requestAnimationFrame(frame);
+  if(!W||!H)return;
+  const dt=Math.max(0,Math.min((now-last)/1000,.05));last=now;T+=dt*(calm?.3:1);
+  for(const k in mix)mix[k]+=((state===k)-mix[k])*Math.min(1,dt*5);
+  let input=0;freq=null;kick*=Math.exp(-dt*5);
+  const wave=Math.abs(Math.sin(T*7.1)*.6+Math.sin(T*11.7)*.4);
+  if(state==='listening'){
+    if(analyser){
+      analyser.getByteTimeDomainData(data);
+      let sum=0;for(const v of data)sum+=((v-128)/128)**2;
+      input=Math.min(1,Math.sqrt(sum/data.length)*6);
+      freq=new Uint8Array(analyser.frequencyBinCount);analyser.getByteFrequencyData(freq);
+    }else input=preview?wave*.7:kick;
+  }
+  if(state==='speaking')input=Math.min(1,wave*.5+kick*.5);
+  level+=(input-level)*Math.min(1,dt*(input>level?18:7));
+
+  const {idle:I,listening:L,thinking:K,speaking:S,error:E}=mix;
+  const breath=Math.sin(T*1.25),pulse=.5+.5*Math.sin(T*4);
+  spin+=dt*(.22+K*2.8+S*.5+mix.searching)*(calm?.3:1);
+  const R=Math.min(W*.33,H*.34)*(1+breath*.04*I+level*(L*.05+S*.08)-K*.08);
+  const amp=.012+level*(L*.06+S*.05)+K*.025;
+  const shake=calm?0:E*Math.sin(T*34)*3*Math.max(0,Math.sin(T*2.4));
+  const G=glow*(1+breath*.18*I+level*.35);
+  const green=Math.round(25+E*75);
+
+  c.clearRect(0,0,W,H);c.save();c.translate(W/2+shake,H/2);
+  // soft room light and floor reflection
+  glowAt(0,0,Math.min(W,H)*.5,[[0,red(.34*G,green,45)],[.6,red(.11*G,0,30)],[1,red(0)]]);
+  c.save();c.translate(0,R*1.28);c.scale(1,.16);glowAt(0,0,R,[[0,red(.4*G)],[1,red(0)]]);c.restore();
+  c.globalCompositeOperation='lighter';
+
+  // translucent outer membranes
+  for(let i=0;i<2;i++){
+    blob(R*(1.08+i*.07),amp*2+.012,T*(i?-.7:.9),i*4+1);
+    c.fillStyle=red(.05*G,green);c.fill();c.strokeStyle=red((.26-i*.1)*G,70,95);c.lineWidth=1;c.stroke();
+  }
+  // glass body
+  c.globalCompositeOperation='source-over';
+  blob(R,amp,T*(1+level),0,L*.09);
+  c.save();c.shadowColor=red(1,green);c.shadowBlur=42*G;c.fillStyle='#160004';c.fill();c.restore();
+  c.save();c.clip();
+  glowAt(0,R*.25,R*1.35,[[0,'#8e0620'],[.5,'#3d000c'],[1,'#120003']]);
+  c.globalCompositeOperation='lighter';
+  // drifting energy clouds
+  for(let i=0;i<4;i++){
+    const g=spin*(1+i*.3)*(i%2?-1:1)+i*1.7,d=R*(.36+.12*Math.sin(T*.8+i));
+    glowAt(Math.cos(g)*d,Math.sin(g)*d,R*.75,[[0,red(.4+level*.25,green+i*14,50+i*10)],[1,red(0,0,40)]]);
+  }
+  // inner ribbons give the sphere depth
+  for(let i=0;i<5;i++){
+    c.save();c.rotate(spin*(i%2?-.6:.45)+i*1.26);c.scale(1,.2+.34*Math.abs(Math.sin(T*.35+i)));
+    c.fillStyle=red(.055,40+i*14,70);blob(R*(.9-i*.07),.05+level*.08,T*1.4,i);c.fill();
+    c.strokeStyle=red(.38-i*.04,95+i*20,120);c.lineWidth=1.3;c.stroke();c.restore();
+  }
+  // hot core and a second glass shell
+  glowAt(0,0,R*(.42+level*.22+K*.1*pulse),[[0,red(.95,215,205)],[.22,red(.75,70,85)],[1,red(0)]]);
+  ring(R*.7,red(.2,150,170),1);
+  glowAt(0,0,R*1.02,[[0,red(0)],[.68,red(0)],[.92,red(.34,green,60)],[1,red(.85,green+45,95)]]);
+  c.restore();
+
+  // reflections
+  c.save();c.rotate(-.6);
+  const gl=c.createLinearGradient(0,-R*.95,0,-R*.35);gl.addColorStop(0,'rgba(255,255,255,.55)');gl.addColorStop(1,'rgba(255,255,255,0)');
+  c.fillStyle=gl;c.beginPath();c.ellipse(0,-R*.65,R*.55,R*.26,0,0,TAU);c.fill();c.restore();
+  c.fillStyle='rgba(255,255,255,.75)';c.beginPath();c.ellipse(-R*.5,-R*.42,R*.07,R*.035,-.8,0,TAU);c.fill();
+  c.lineCap='round';
+  c.strokeStyle='rgba(255,205,212,.45)';c.lineWidth=2;c.beginPath();c.arc(0,0,R*.91,.4,1.6);c.stroke();
+  c.strokeStyle='rgba(255,230,232,.3)';c.lineWidth=1;c.beginPath();c.arc(0,0,R*.96,3.4,4.5);c.stroke();
+
+  // listening: ripples drawn inward
+  if(L>.02)for(let i=0;i<3;i++){
+    const p=(T*.55+i/3)%1;
+    ring(R*(1.42-p*.36),red(L*p*(.3+level*.7),90,115),1+level*2);
+  }
+  // thinking: tilted orbits with comets
+  if(K>.02)for(let i=0;i<3;i++){
+    c.save();c.rotate(i*TAU/3+spin*.25);c.scale(1,.3);
+    const h=spin*(1.5+i*.2)+i*2,q=R*1.32;
+    ring(q,red(K*.22),1);
+    for(let j=0;j<14;j++){
+      c.fillStyle=red(K*(1-j/14),80+j*3,100);
+      c.beginPath();c.arc(Math.cos(h-j*.09)*q,Math.sin(h-j*.09)*q,5*(1-j/18),0,TAU);c.fill();
+    }
+    c.restore();
+  }
+  // searching: scanning meridian and sweep
+  const Q=mix.searching;
+  if(Q>.02){
+    c.setLineDash([3,9]);ring(R*1.2,red(Q*.45,90,115),1.5);c.setLineDash([]);
+    c.strokeStyle=red(Q*.9,130,150);c.lineWidth=2.5;c.beginPath();c.arc(0,0,R*1.32,T*2.2,T*2.2+.9);c.stroke();
+    c.save();c.scale(Math.abs(Math.cos(T*1.3)),1);ring(R*.98,red(Q*.55,140,160),1.2);c.restore();
+  }
+  // speaking: radial voice bars
+  if(S>.02){
+    c.lineWidth=2.2;
+    for(let i=0;i<72;i++){
+      const a=i/72*TAU,v=level*(.35+.65*Math.abs(Math.sin(i*.7+T*6)*Math.sin(i*.23-T*3)));
+      const q=R*1.14,e=q+R*(.02+v*.24);
+      c.strokeStyle=red(S*(.35+v),60,85);c.beginPath();c.moveTo(Math.cos(a)*q,Math.sin(a)*q);c.lineTo(Math.cos(a)*e,Math.sin(a)*e);c.stroke();
+    }
+  }
+  if(E>.02){c.setLineDash([R*.5,R*.2]);ring(R*1.26,red(E*(.25+pulse*.55),125,50),2);c.setLineDash([])}
+  c.restore();
+}
+badge('Ready');show('idle',SR?'':'Voice input isn’t supported in this browser');requestAnimationFrame(frame);
+
+// Weather panel (Open-Meteo, no key)
+const WMO={0:'Clear sky',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Freezing fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Light freezing drizzle',57:'Freezing drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',66:'Light freezing rain',67:'Freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Light rain showers',81:'Rain showers',82:'Violent rain showers',85:'Light snow showers',86:'Heavy snow showers',95:'Thunderstorm',96:'Thunderstorm with hail',99:'Thunderstorm with heavy hail'};
+const WURL='https://api.open-meteo.com/v1/forecast?latitude=11.072056&longitude=75.944984&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=auto';
+let blocked=false,loading=false;
+document.addEventListener('securitypolicyviolation',e=>{if(e.blockedURI.includes('open-meteo'))blocked=true});
+async function loadWeather(){
+  if(loading)return;loading=true;
+  $('refresh').disabled=true;$('refresh').textContent='Loading…';$('wsheet').setAttribute('aria-busy','true');
+  $('wmsg').textContent='Getting current weather…';$('wdata').hidden=true;
+  const stopper=new AbortController(),limit=setTimeout(()=>stopper.abort(),10000);
+  try{
+    const r=await fetch(WURL,{signal:stopper.signal,cache:'no-store'});
+    if(!r.ok)throw new Error('http');
+    const c=(await r.json()).current;
+    if(!c||!['temperature_2m','relative_humidity_2m','apparent_temperature','weather_code','wind_speed_10m'].every(k=>Number.isFinite(c[k])))throw new Error('data');
+    $('temp').textContent=Math.round(c.temperature_2m)+'°C';
+    $('desc').textContent=WMO[c.weather_code]||'Unknown conditions';
+    $('feels').textContent=Math.round(c.apparent_temperature)+'°C';
+    $('hum').textContent=c.relative_humidity_2m+'%';
+    $('wind').textContent=c.wind_speed_10m+' km/h';
+    $('wmsg').textContent=c.time?'Reading from '+c.time.replace('T',' at ')+' local time':'';
+    $('wdata').hidden=false;
+  }catch(e){
+    await new Promise(done=>setTimeout(done,50));
+    $('wmsg').textContent=blocked?'Weather can’t load in this preview, because it blocks outside websites. Open a hosted copy of SKYDIVE X in Chrome.'
+      :'Couldn’t get the weather. Check your internet connection and tap Refresh.';
+  }finally{
+    clearTimeout(limit);loading=false;$('refresh').disabled=false;$('refresh').textContent='Refresh';$('wsheet').setAttribute('aria-busy','false');
+  }
+}
+const weatherPanel=v=>{$('wsheet').classList.toggle('open',v);(v?$('wclose'):$('wbtn')).focus({preventScroll:true})};
+$('wbtn').onclick=()=>{open(false);weatherPanel(true);loadWeather()};
+$('wclose').onclick=()=>weatherPanel(false);
+$('refresh').onclick=loadWeather;
+$('gear').addEventListener('click',()=>$('wsheet').classList.remove('open'));
+$('orb').addEventListener('click',()=>$('wsheet').classList.remove('open'));
+addEventListener('keydown',e=>{if(e.key==='Escape')$('wsheet').classList.remove('open')});
+</script>
+</body>
+</html>
